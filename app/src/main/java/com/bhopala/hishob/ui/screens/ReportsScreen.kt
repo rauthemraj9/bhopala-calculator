@@ -23,7 +23,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.bhopala.hishob.ui.components.AppIcons
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +54,11 @@ import com.bhopala.hishob.ui.theme.TabularNumberStyle
 import com.bhopala.hishob.ui.theme.TextMuted
 
 @Composable
-fun ReportsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
+fun ReportsScreen(
+    vm: MainViewModel,
+    onOpenSettings: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val batches by vm.batches.collectAsState()
     val allEntries by vm.entries.collectAsState()
@@ -77,7 +84,12 @@ fun ReportsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("रिपोर्ट आणि बॅकअप", style = MaterialTheme.typography.headlineSmall, color = GourdGreen)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("रिपोर्ट आणि बॅकअप", style = MaterialTheme.typography.headlineSmall, color = GourdGreen)
+            IconButton(onClick = onOpenSettings) {
+                Icon(AppIcons.Settings, contentDescription = "सेटिंग्ज")
+            }
+        }
 
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),

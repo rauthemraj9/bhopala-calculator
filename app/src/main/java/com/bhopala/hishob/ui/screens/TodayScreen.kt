@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -42,6 +37,7 @@ import com.bhopala.hishob.data.ExpenseCategory
 import com.bhopala.hishob.data.LedgerEntry
 import com.bhopala.hishob.domain.LilavMath
 import com.bhopala.hishob.ui.MainViewModel
+import com.bhopala.hishob.ui.components.AppIcons
 import com.bhopala.hishob.ui.components.EntryBottomSheet
 import com.bhopala.hishob.ui.theme.CardBorder
 import com.bhopala.hishob.ui.theme.CardWhite
@@ -56,6 +52,7 @@ import com.bhopala.hishob.ui.theme.TextMuted
 fun TodayScreen(
     vm: MainViewModel,
     onGoToLilav: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val selectedDate by vm.selectedDate.collectAsState()
@@ -94,7 +91,7 @@ fun TodayScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 IconButton(onClick = { vm.shiftSelectedDate(-1) }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "मागील दिवस")
+                    Icon(AppIcons.ArrowBack, contentDescription = "मागील दिवस")
                 }
                 Text(
                     text = if (selectedDate == MainViewModel.todayIso()) "आज ($selectedDate)" else selectedDate,
@@ -102,7 +99,10 @@ fun TodayScreen(
                     fontWeight = FontWeight.Bold
                 )
                 IconButton(onClick = { vm.shiftSelectedDate(1) }) {
-                    Icon(Icons.Default.ArrowForward, contentDescription = "पुढील दिवस")
+                    Icon(AppIcons.ArrowForward, contentDescription = "पुढील दिवस")
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(AppIcons.Settings, contentDescription = "सेटिंग्ज")
                 }
             }
         }
@@ -192,7 +192,7 @@ fun TodayScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(Icons.Default.Calculate, contentDescription = null, tint = GourdGreen)
+                Icon(AppIcons.Calculator, contentDescription = null, tint = GourdGreen)
                 Column(Modifier.weight(1f)) {
                     Text("लिलाव कॅल्क्युलेटर उघडा", fontWeight = FontWeight.SemiBold)
                     Text("क्रेट वाटप आणि पिकअप भाडे पटकन काढा", style = MaterialTheme.typography.labelMedium, color = TextMuted)
@@ -229,7 +229,7 @@ fun TodayScreen(
                             style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
                             color = if (isIncome) GourdGreen else ClayRed
                         )
-                        Icon(Icons.Default.Edit, contentDescription = "दुरुस्त करा", tint = TextMuted, modifier = Modifier.padding(start = 8.dp))
+                        Icon(AppIcons.Edit, contentDescription = "दुरुस्त करा", tint = TextMuted, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }

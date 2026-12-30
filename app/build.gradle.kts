@@ -13,8 +13,11 @@ android {
         applicationId = "com.bhopala.hishob"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+
+        // Strip unused locales to shrink APK size
+        resourceConfigurations += listOf("mr", "en")
 
         vectorDrawables {
             useSupportLibrary = true
@@ -44,11 +47,24 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = false
+        aidl = false
+        renderScript = false
+        resValues = false
+        shaders = false
     }
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/*.version",
+                "/META-INF/*.kotlin_module",
+                "/META-INF/INDEX.LIST",
+                "/META-INF/DEPENDENCIES",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json"
+            )
         }
     }
 }
@@ -61,10 +77,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
-    implementation(libs.androidx.material.icons.extended)
-    implementation(libs.androidx.navigation.compose)
 
     // Room Database (offline-first ledger & crop batches)
     implementation(libs.androidx.room.runtime)
@@ -74,9 +87,6 @@ dependencies {
     // DataStore (settings, deductions, saved farmer names)
     implementation(libs.androidx.datastore.preferences)
 
-    // Coroutines & JSON backup
+    // Coroutines
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.gson)
-
-    debugImplementation(libs.androidx.ui.tooling)
 }

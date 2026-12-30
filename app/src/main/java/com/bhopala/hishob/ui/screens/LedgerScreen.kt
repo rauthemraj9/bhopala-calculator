@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -39,6 +36,7 @@ import com.bhopala.hishob.data.ExpenseCategory
 import com.bhopala.hishob.data.LedgerEntry
 import com.bhopala.hishob.domain.LilavMath
 import com.bhopala.hishob.ui.MainViewModel
+import com.bhopala.hishob.ui.components.AppIcons
 import com.bhopala.hishob.ui.components.EntryBottomSheet
 import com.bhopala.hishob.ui.theme.CardBorder
 import com.bhopala.hishob.ui.theme.CardWhite
@@ -48,7 +46,11 @@ import com.bhopala.hishob.ui.theme.TabularNumberStyle
 import com.bhopala.hishob.ui.theme.TextMuted
 
 @Composable
-fun LedgerScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
+fun LedgerScreen(
+    vm: MainViewModel,
+    onOpenSettings: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val allEntries by vm.entries.collectAsState()
     val batches by vm.batches.collectAsState()
@@ -83,8 +85,13 @@ fun LedgerScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("संपूर्ण हिशोब", style = MaterialTheme.typography.headlineSmall, color = GourdGreen)
-            IconButton(onClick = { vm.exportCsvAndShare(context) }) {
-                Icon(Icons.Default.Download, contentDescription = "CSV एक्सपोर्ट", tint = GourdGreen)
+            Row {
+                IconButton(onClick = { vm.exportCsvAndShare(context) }) {
+                    Icon(AppIcons.Download, contentDescription = "CSV एक्सपोर्ट", tint = GourdGreen)
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(AppIcons.Settings, contentDescription = "सेटिंग्ज")
+                }
             }
         }
 
@@ -142,7 +149,7 @@ fun LedgerScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                                 style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
                                 color = if (isIncome) GourdGreen else ClayRed
                             )
-                            Icon(Icons.Default.Edit, contentDescription = "दुरुस्त करा", tint = TextMuted, modifier = Modifier.padding(start = 6.dp))
+                            Icon(AppIcons.Edit, contentDescription = "दुरुस्त करा", tint = TextMuted, modifier = Modifier.padding(start = 6.dp))
                         }
                     }
                 }

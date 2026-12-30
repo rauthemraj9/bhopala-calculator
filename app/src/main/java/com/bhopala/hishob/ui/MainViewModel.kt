@@ -7,36 +7,33 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bhopala.hishob.BhopalaApp
+import com.bhopala.hishob.data.AppMode
 import com.bhopala.hishob.data.AppSettings
+import com.bhopala.hishob.data.ButtonSizePref
 import com.bhopala.hishob.data.CalcVersion
 import com.bhopala.hishob.data.CropBatch
 import com.bhopala.hishob.data.ExpenseCategory
+import com.bhopala.hishob.data.FontScalePref
 import com.bhopala.hishob.data.LedgerEntry
-import com.google.gson.Gson
+import com.bhopala.hishob.data.ThemeAccent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-
-data class BackupPayload(
-    val version: Int = 1,
-    val exportedAt: Long = System.currentTimeMillis(),
-    val batches: List<CropBatch> = emptyList(),
-    val entries: List<LedgerEntry> = emptyList()
-)
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as BhopalaApp
     private val batchDao = app.database.cropBatchDao()
     private val ledgerDao = app.database.ledgerDao()
     private val settingsStore = app.settingsStore
-    private val gson = Gson()
 
     val settings: StateFlow<AppSettings> = settingsStore.settingsFlow.stateIn(
         viewModelScope,
@@ -68,33 +65,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateDeductions(hamali: Double, bhada: Double) {
-        viewModelScope.launch {
-            settingsStore.setDeductions(hamali, bhada)
-        }
+        viewModelScope.launch { settingsStore.setDeductions(hamali, bhada) }
     }
 
     fun setCalcVersion(version: CalcVersion) {
-        viewModelScope.launch {
-            settingsStore.setLastCalcVersion(version)
-        }
+        viewModelScope.launch { settingsStore.setLastCalcVersion(version) }
+    }
+
+    fun setAppMode(mode: AppMode) {
+        viewModelScope.launch { settingsStore.setAppMode(mode) }
+    }
+
+    fun setFontScale(scale: FontScalePref) {
+        viewModelScope.launch { settingsStore.setFontScale(scale) }
+    }
+
+    fun setButtonSize(size: ButtonSizePref) {
+        viewModelScope.launch { settingsStore.setButtonSize(size) }
+    }
+
+    fun setThemeAccent(accent: ThemeAccent) {
+        viewModelScope.launch { settingsStore.setThemeAccent(accent) }
+    }
+
+    fun setShowMathDetail(show: Boolean) {
+        viewModelScope.launch { settingsStore.setShowMathDetail(show) }
+    }
+
+    fun setShowGuideHints(show: Boolean) {
+        viewModelScope.launch { settingsStore.setShowGuideHints(show) }
+    }
+
+    fun resetVisualSettings() {
+        viewModelScope.launch { settingsStore.resetVisualSettings() }
     }
 
     fun saveFarmerName(name: String) {
-        viewModelScope.launch {
-            settingsStore.addSavedFarmerName(name)
-        }
+        viewModelScope.launch { settingsStore.addSavedFarmerName(name) }
     }
 
     fun removeFarmerName(name: String) {
-        viewModelScope.launch {
-            settingsStore.removeSavedFarmerName(name)
-        }
+        viewModelScope.launch { settingsStore.removeSavedFarmerName(name) }
     }
 
     fun ensureSyncCode() {
-        viewModelScope.launch {
-            settingsStore.ensureSyncCode()
-        }
+        viewModelScope.launch { settingsStore.ensureSyncCode() }
     }
 
     fun saveEntry(entry: LedgerEntry) {
@@ -104,9 +119,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteEntry(entry: LedgerEntry) {
-        viewModelScope.launch {
-            ledgerDao.delete(entry)
-        }
+        viewModelScope.launch { ledgerDao.delete(entry) }
     }
 
     fun addIncomeFromLilav(
@@ -118,29 +131,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (amount <= 0.0) return
         val activeBatchId = batches.value.firstOrNull { it.status == "active" }?.id ?: ""
         val rate = if (crates > 0) amount / crates else null
-        val entry = LedgerEntry(
-            batchId = activeBatchId,
-            type = "income",
-            date = todayIso(),
-            amount = amount,
-            crates = crates.takeIf { it > 0 },
-            rate = rate,
-            grade = gradeCode,
-            note = "लिलाव: $farmerName"
+        saveEntry(
+            LedgerEntry(
+                batchId = activeBatchId,
+                type = "income",
+                date = todayIso(),
+                amount = amount,
+                crates = crates.takeIf { it > 0 },
+                rate = rate,
+                grade = gradeCode,
+                note = "लिलाव: $farmerName"
+            )
         )
-        saveEntry(entry)
     }
 
     fun saveBatch(batch: CropBatch) {
-        viewModelScope.launch {
-            batchDao.insert(batch)
-        }
+        viewModelScope.launch { batchDao.insert(batch) }
     }
 
     fun deleteBatch(batch: CropBatch) {
-        viewModelScope.launch {
-            batchDao.delete(batch)
-        }
+        viewModelScope.launch { batchDao.delete(batch) }
     }
 
     fun shareText(context: Context, text: String, subject: String = "भोपळा लिलाव हिशोब") {
@@ -162,16 +172,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
             val file = File(dir, "bhopala_hishob_${todayIso()}.csv")
             val sb = StringBuilder()
-            // UTF-8 BOM so Marathi opens correctly in Excel/Sheets
             sb.append('\uFEFF')
             sb.appendLine("तारीख,प्रकार,रक्कम (₹),क्रेट,दर (₹),दर्जा,श्रेणी,दुकान/मजूर,टीप")
             allEntries.forEach { e ->
                 val typeMr = if (e.type == "income") "उत्पन्न" else "खर्च"
                 val catMr = e.category?.let { ExpenseCategory.fromCode(it).labelMr } ?: ""
-                val gradeMr = e.grade ?: ""
                 val note = (e.note ?: "").replace(",", " ")
                 val cp = (e.counterparty ?: "").replace(",", " ")
-                sb.appendLine("${e.date},$typeMr,${e.amount},${e.crates ?: ""},${e.rate ?: ""},$gradeMr,$catMr,$cp,$note")
+                sb.appendLine("${e.date},$typeMr,${e.amount},${e.crates ?: ""},${e.rate ?: ""},${e.grade ?: ""},$catMr,$cp,$note")
             }
             file.writeText(sb.toString(), Charsets.UTF_8)
             shareFile(context, file, "text/csv", "भोपळा हिशोब CSV")
@@ -180,29 +188,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun exportJsonBackupAndShare(context: Context) {
         viewModelScope.launch {
-            val payload = BackupPayload(
-                batches = batchDao.getAll(),
-                entries = ledgerDao.getAll()
-            )
-            val json = gson.toJson(payload)
+            val root = JSONObject()
+            root.put("version", 1)
+            root.put("exportedAt", System.currentTimeMillis())
+
+            val batchesArr = JSONArray()
+            batchDao.getAll().forEach { b ->
+                batchesArr.put(JSONObject().apply {
+                    put("id", b.id)
+                    put("name", b.name)
+                    put("plot", b.plot)
+                    put("area", b.area)
+                    put("startDate", b.startDate)
+                    put("durationDays", b.durationDays)
+                    put("endDate", b.endDate ?: JSONObject.NULL)
+                    put("status", b.status)
+                    put("targetCrates", b.targetCrates ?: JSONObject.NULL)
+                    put("notes", b.notes ?: JSONObject.NULL)
+                    put("createdAt", b.createdAt)
+                })
+            }
+            root.put("batches", batchesArr)
+
+            val entriesArr = JSONArray()
+            ledgerDao.getAll().forEach { e ->
+                entriesArr.put(JSONObject().apply {
+                    put("id", e.id)
+                    put("batchId", e.batchId)
+                    put("type", e.type)
+                    put("date", e.date)
+                    put("amount", e.amount)
+                    put("category", e.category ?: JSONObject.NULL)
+                    put("crates", e.crates ?: JSONObject.NULL)
+                    put("rate", e.rate ?: JSONObject.NULL)
+                    put("grade", e.grade ?: JSONObject.NULL)
+                    put("counterparty", e.counterparty ?: JSONObject.NULL)
+                    put("note", e.note ?: JSONObject.NULL)
+                    put("createdAt", e.createdAt)
+                    put("updatedAt", e.updatedAt)
+                })
+            }
+            root.put("entries", entriesArr)
+
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
             val file = File(dir, "bhopala_backup_${todayIso()}.json")
-            file.writeText(json, Charsets.UTF_8)
+            file.writeText(root.toString(), Charsets.UTF_8)
             shareFile(context, file, "application/json", "भोपळा हिशोब बॅकअप")
-        }
-    }
-
-    fun restoreFromJson(json: String, onResult: (Boolean, String) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val payload = gson.fromJson(json, BackupPayload::class.java)
-                    ?: throw IllegalArgumentException("Invalid JSON")
-                payload.batches.forEach { batchDao.insert(it) }
-                payload.entries.forEach { ledgerDao.insert(it) }
-                onResult(true, "बॅकअप यशस्वीरीत्या परत आला (${payload.entries.size} नोंदी)")
-            } catch (e: Exception) {
-                onResult(false, "बॅकअप फाइल वाचता आली नाही")
-            }
         }
     }
 
@@ -221,10 +252,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
-        fun todayIso(): String {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            return sdf.format(Calendar.getInstance().time)
-        }
+        fun todayIso(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().time)
 
         fun shiftDate(iso: String, deltaDays: Int): String {
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)

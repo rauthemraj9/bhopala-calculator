@@ -7,6 +7,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,9 +32,16 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk bhopala-hishob.apk
+
+      - name: Publish Latest Release APK
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
         with:
-          name: bhopala-hishob-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
+          tag_name: latest
+          name: "भोपळा हिशोब — Latest APK"
+          body: "प्रत्येक code push नंतर हे APK आपोआप अपडेट होते. थेट डाउनलोड करून Install करा."
+          files: bhopala-hishob.apk
+          prerelease: false
+          make_latest: true

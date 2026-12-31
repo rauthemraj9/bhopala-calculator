@@ -46,10 +46,13 @@ jobs:
       - name: Decode Release Keystore (if configured)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release-keystore.jks
-            echo "RELEASE_KEYSTORE_PATH=$PWD/release-keystore.jks" >> $GITHUB_ENV
+            echo "$KEYSTORE_BASE64" | base64 -d > release-keystore.p12
+            echo "RELEASE_KEYSTORE_PATH=$PWD/release-keystore.p12" >> $GITHUB_ENV
+            # Verify keystore loads cleanly in JDK 17 (does not print secrets)
+            keytool -list -storetype PKCS12 -keystore release-keystore.p12 -storepass "$RELEASE_KEYSTORE_PASSWORD" | head -n 10
           fi
 
       - name: Build Release APK (Small & Optimized)

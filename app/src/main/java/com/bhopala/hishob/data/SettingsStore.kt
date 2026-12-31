@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import kotlin.random.Random
@@ -52,7 +54,18 @@ data class AppSettings(
     val buttonSize: ButtonSizePref = ButtonSizePref.NORMAL,
     val themeAccent: ThemeAccent = ThemeAccent.GREEN,
     val showMathDetail: Boolean = true,
-    val showGuideHints: Boolean = true
+    val showGuideHints: Boolean = true,
+    // Cloud sync metadata (used only when signed in with Google)
+    val lastSyncedAt: Long = 0L,
+    val settingsUpdatedAt: Long = 0L,
+    val pendingSync: Boolean = false
+)
+
+data class PendingDeletions(
+    val batches: Set<String> = emptySet(),
+    val entries: Set<String> = emptySet(),
+    val slips: Set<String> = emptySet(),
+    val dirtyBatches: Set<String> = emptySet()
 )
 
 class SettingsStore(private val context: Context) {
@@ -72,6 +85,13 @@ class SettingsStore(private val context: Context) {
         private val THEME_ACCENT_KEY = stringPreferencesKey("theme_accent")
         private val SHOW_MATH_KEY = booleanPreferencesKey("show_math_detail")
         private val SHOW_HINTS_KEY = booleanPreferencesKey("show_guide_hints")
+        private val LAST_SYNCED_AT_KEY = longPreferencesKey("last_synced_at")
+        private val SETTINGS_UPDATED_AT_KEY = longPreferencesKey("settings_updated_at")
+        private val PENDING_SYNC_KEY = booleanPreferencesKey("pending_sync")
+        private val DEL_BATCHES_KEY = stringPreferencesKey("pending_del_batches")
+        private val DEL_ENTRIES_KEY = stringPreferencesKey("pending_del_entries")
+        private val DEL_SLIPS_KEY = stringPreferencesKey("pending_del_slips")
+        private val DIRTY_BATCHES_KEY = stringPreferencesKey("pending_dirty_batches")
         const val MAX_SAVED_NAMES = 24
     }
 
@@ -83,16 +103,21 @@ class SettingsStore(private val context: Context) {
             bhadaMode = BhadaMode.fromKey(prefs[BHADA_MODE_KEY]),
             bhadaPerCrate = prefs[BHADA_KEY] ?: 25.0,
             lastCalcVersion = CalcVersion.fromKey(prefs[LAST_CALC_VERSION]),
-            savedFarmerNames = decodeNames(prefs[SAVED_NAMES]),
+            savedFarmerNames = decodeStringList(prefs[SAVED_NAMES]),
             farmSyncCode = prefs[SYNC_CODE] ?: "",
             appMode = AppMode.entries.find { it.key == prefs[APP_MODE_KEY] } ?: AppMode.FULL,
             fontScale = FontScalePref.entries.find { it.key == prefs[FONT_SCALE_KEY] } ?: FontScalePref.NORMAL,
             buttonSize = ButtonSizePref.entries.find { it.key == prefs[BUTTON_SIZE_KEY] } ?: ButtonSizePref.NORMAL,
             themeAccent = ThemeAccent.entries.find { it.key == prefs[THEME_ACCENT_KEY] } ?: ThemeAccent.GREEN,
             showMathDetail = prefs[SHOW_MATH_KEY] ?: true,
-            showGuideHints = prefs[SHOW_HINTS_KEY] ?: true
+            showGuideHints = prefs[SHOW_HINTS_KEY] ?: true,
+            lastSyncedAt = prefs[LAST_SYNCED_AT_KEY] ?: 0L,
+            settingsUpdatedAt = prefs[SETTINGS_UPDATED_AT_KEY] ?: 0L,
+            pendingSync = prefs[PENDING_SYNC_KEY] ?: false
         )
     }
+
+    suspend fun getSnapshot(): AppSettings = settingsFlow.first()
 
     suspend fun setDeductions(
         hamali: Double,
@@ -105,12 +130,15 @@ class SettingsStore(private val context: Context) {
             DalaliMode.PERCENT -> dalaliValue.coerceIn(0.0, 99.0)
             DalaliMode.PER_CRATE -> dalaliValue.coerceAtLeast(0.0)
         }
+        val now = System.currentTimeMillis()
         context.dataStore.edit { prefs ->
             prefs[HAMALI_KEY] = hamali.coerceAtLeast(0.0)
             prefs[BHADA_KEY] = bhada.coerceAtLeast(0.0)
             prefs[DALALI_MODE_KEY] = dalaliMode.key
             prefs[DALALI_VALUE_KEY] = safeDalali
             prefs[BHADA_MODE_KEY] = bhadaMode.key
+            prefs[SETTINGS_UPDATED_AT_KEY] = now
+            prefs[PENDING_SYNC_KEY] = true
         }
     }
 
@@ -121,30 +149,61 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setAppMode(mode: AppMode) {
-        context.dataStore.edit { it[APP_MODE_KEY] = mode.key }
+        val now = System.currentTimeMillis()
+        context.dataStore.edit {
+            it[APP_MODE_KEY] = mode.key
+            it[SETTINGS_UPDATED_AT_KEY] = now
+            it[PENDING_SYNC_KEY] = true
+        }
     }
 
     suspend fun setFontScale(scale: FontScalePref) {
-        context.dataStore.edit { it[FONT_SCALE_KEY] = scale.key }
+        val now = System.currentTimeMillis()
+        context.dataStore.edit {
+            it[FONT_SCALE_KEY] = scale.key
+            it[SETTINGS_UPDATED_AT_KEY] = now
+            it[PENDING_SYNC_KEY] = true
+        }
     }
 
     suspend fun setButtonSize(size: ButtonSizePref) {
-        context.dataStore.edit { it[BUTTON_SIZE_KEY] = size.key }
+        val now = System.currentTimeMillis()
+        context.dataStore.edit {
+            it[BUTTON_SIZE_KEY] = size.key
+            it[SETTINGS_UPDATED_AT_KEY] = now
+            it[PENDING_SYNC_KEY] = true
+        }
     }
 
     suspend fun setThemeAccent(accent: ThemeAccent) {
-        context.dataStore.edit { it[THEME_ACCENT_KEY] = accent.key }
+        val now = System.currentTimeMillis()
+        context.dataStore.edit {
+            it[THEME_ACCENT_KEY] = accent.key
+            it[SETTINGS_UPDATED_AT_KEY] = now
+            it[PENDING_SYNC_KEY] = true
+        }
     }
 
     suspend fun setShowMathDetail(show: Boolean) {
-        context.dataStore.edit { it[SHOW_MATH_KEY] = show }
+        val now = System.currentTimeMillis()
+        context.dataStore.edit {
+            it[SHOW_MATH_KEY] = show
+            it[SETTINGS_UPDATED_AT_KEY] = now
+            it[PENDING_SYNC_KEY] = true
+        }
     }
 
     suspend fun setShowGuideHints(show: Boolean) {
-        context.dataStore.edit { it[SHOW_HINTS_KEY] = show }
+        val now = System.currentTimeMillis()
+        context.dataStore.edit {
+            it[SHOW_HINTS_KEY] = show
+            it[SETTINGS_UPDATED_AT_KEY] = now
+            it[PENDING_SYNC_KEY] = true
+        }
     }
 
     suspend fun resetVisualSettings() {
+        val now = System.currentTimeMillis()
         context.dataStore.edit { prefs ->
             prefs[APP_MODE_KEY] = AppMode.FULL.key
             prefs[FONT_SCALE_KEY] = FontScalePref.NORMAL.key
@@ -152,28 +211,115 @@ class SettingsStore(private val context: Context) {
             prefs[THEME_ACCENT_KEY] = ThemeAccent.GREEN.key
             prefs[SHOW_MATH_KEY] = true
             prefs[SHOW_HINTS_KEY] = true
+            prefs[SETTINGS_UPDATED_AT_KEY] = now
+            prefs[PENDING_SYNC_KEY] = true
         }
     }
 
     suspend fun addSavedFarmerName(rawName: String) {
         val name = rawName.trim()
         if (name.isEmpty()) return
+        val now = System.currentTimeMillis()
         context.dataStore.edit { prefs ->
-            val current = decodeNames(prefs[SAVED_NAMES]).toMutableList()
+            val current = decodeStringList(prefs[SAVED_NAMES]).toMutableList()
             if (current.none { it.equals(name, ignoreCase = true) }) {
                 current.add(name)
                 val trimmed = if (current.size > MAX_SAVED_NAMES) current.takeLast(MAX_SAVED_NAMES) else current
-                prefs[SAVED_NAMES] = encodeNames(trimmed)
+                prefs[SAVED_NAMES] = encodeStringList(trimmed)
+                prefs[SETTINGS_UPDATED_AT_KEY] = now
+                prefs[PENDING_SYNC_KEY] = true
             }
         }
     }
 
     suspend fun removeSavedFarmerName(name: String) {
+        val now = System.currentTimeMillis()
         context.dataStore.edit { prefs ->
-            val current = decodeNames(prefs[SAVED_NAMES]).filterNot {
+            val current = decodeStringList(prefs[SAVED_NAMES]).filterNot {
                 it.equals(name.trim(), ignoreCase = true)
             }
-            prefs[SAVED_NAMES] = encodeNames(current)
+            prefs[SAVED_NAMES] = encodeStringList(current)
+            prefs[SETTINGS_UPDATED_AT_KEY] = now
+            prefs[PENDING_SYNC_KEY] = true
+        }
+    }
+
+    suspend fun markPendingSync() {
+        context.dataStore.edit { it[PENDING_SYNC_KEY] = true }
+    }
+
+    suspend fun markSynced(timestamp: Long) {
+        context.dataStore.edit {
+            it[LAST_SYNCED_AT_KEY] = timestamp
+            it[PENDING_SYNC_KEY] = false
+        }
+    }
+
+    suspend fun getPendingDeletions(): PendingDeletions {
+        val prefs = context.dataStore.data.first()
+        return PendingDeletions(
+            batches = decodeStringList(prefs[DEL_BATCHES_KEY]).toSet(),
+            entries = decodeStringList(prefs[DEL_ENTRIES_KEY]).toSet(),
+            slips = decodeStringList(prefs[DEL_SLIPS_KEY]).toSet(),
+            dirtyBatches = decodeStringList(prefs[DIRTY_BATCHES_KEY]).toSet()
+        )
+    }
+
+    suspend fun addDirtyBatchId(id: String) {
+        context.dataStore.edit { prefs ->
+            val updated = decodeStringList(prefs[DIRTY_BATCHES_KEY]).toMutableSet().apply { add(id) }
+            prefs[DIRTY_BATCHES_KEY] = encodeStringList(updated.toList())
+            prefs[PENDING_SYNC_KEY] = true
+        }
+    }
+
+    suspend fun addDeletedBatchId(id: String) {
+        context.dataStore.edit { prefs ->
+            val updated = decodeStringList(prefs[DEL_BATCHES_KEY]).toMutableSet().apply { add(id) }
+            prefs[DEL_BATCHES_KEY] = encodeStringList(updated.toList())
+            prefs[PENDING_SYNC_KEY] = true
+        }
+    }
+
+    suspend fun addDeletedEntryId(id: String) {
+        context.dataStore.edit { prefs ->
+            val updated = decodeStringList(prefs[DEL_ENTRIES_KEY]).toMutableSet().apply { add(id) }
+            prefs[DEL_ENTRIES_KEY] = encodeStringList(updated.toList())
+            prefs[PENDING_SYNC_KEY] = true
+        }
+    }
+
+    suspend fun addDeletedSlipId(id: String) {
+        context.dataStore.edit { prefs ->
+            val updated = decodeStringList(prefs[DEL_SLIPS_KEY]).toMutableSet().apply { add(id) }
+            prefs[DEL_SLIPS_KEY] = encodeStringList(updated.toList())
+            prefs[PENDING_SYNC_KEY] = true
+        }
+    }
+
+    suspend fun clearPendingDeletions(
+        batchIds: Set<String>,
+        entryIds: Set<String>,
+        slipIds: Set<String>,
+        dirtyBatchIds: Set<String> = emptySet()
+    ) {
+        context.dataStore.edit { prefs ->
+            if (batchIds.isNotEmpty()) {
+                val rem = decodeStringList(prefs[DEL_BATCHES_KEY]).filterNot { batchIds.contains(it) }
+                prefs[DEL_BATCHES_KEY] = encodeStringList(rem)
+            }
+            if (entryIds.isNotEmpty()) {
+                val rem = decodeStringList(prefs[DEL_ENTRIES_KEY]).filterNot { entryIds.contains(it) }
+                prefs[DEL_ENTRIES_KEY] = encodeStringList(rem)
+            }
+            if (slipIds.isNotEmpty()) {
+                val rem = decodeStringList(prefs[DEL_SLIPS_KEY]).filterNot { slipIds.contains(it) }
+                prefs[DEL_SLIPS_KEY] = encodeStringList(rem)
+            }
+            if (dirtyBatchIds.isNotEmpty()) {
+                val rem = decodeStringList(prefs[DIRTY_BATCHES_KEY]).filterNot { dirtyBatchIds.contains(it) }
+                prefs[DIRTY_BATCHES_KEY] = encodeStringList(rem)
+            }
         }
     }
 
@@ -189,8 +335,10 @@ class SettingsStore(private val context: Context) {
         buttonSize: ButtonSizePref?,
         themeAccent: ThemeAccent?,
         showMathDetail: Boolean?,
-        showGuideHints: Boolean?
+        showGuideHints: Boolean?,
+        updatedAtOverride: Long? = null
     ) {
+        val stamp = updatedAtOverride ?: System.currentTimeMillis()
         context.dataStore.edit { prefs ->
             hamali?.let { prefs[HAMALI_KEY] = it.coerceAtLeast(0.0) }
             bhada?.let { prefs[BHADA_KEY] = it.coerceAtLeast(0.0) }
@@ -198,12 +346,12 @@ class SettingsStore(private val context: Context) {
             dalaliValue?.let { prefs[DALALI_VALUE_KEY] = it.coerceAtLeast(0.0) }
             bhadaMode?.let { prefs[BHADA_MODE_KEY] = it.key }
             if (!savedNames.isNullOrEmpty()) {
-                val merged = (decodeNames(prefs[SAVED_NAMES]) + savedNames)
+                val merged = (decodeStringList(prefs[SAVED_NAMES]) + savedNames)
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
                     .distinctBy { it.lowercase() }
                     .takeLast(MAX_SAVED_NAMES)
-                prefs[SAVED_NAMES] = encodeNames(merged)
+                prefs[SAVED_NAMES] = encodeStringList(merged)
             }
             appMode?.let { prefs[APP_MODE_KEY] = it.key }
             fontScale?.let { prefs[FONT_SCALE_KEY] = it.key }
@@ -211,6 +359,8 @@ class SettingsStore(private val context: Context) {
             themeAccent?.let { prefs[THEME_ACCENT_KEY] = it.key }
             showMathDetail?.let { prefs[SHOW_MATH_KEY] = it }
             showGuideHints?.let { prefs[SHOW_HINTS_KEY] = it }
+            prefs[SETTINGS_UPDATED_AT_KEY] = stamp
+            if (updatedAtOverride == null) prefs[PENDING_SYNC_KEY] = true
         }
     }
 
@@ -230,7 +380,7 @@ class SettingsStore(private val context: Context) {
         return code
     }
 
-    private fun decodeNames(json: String?): List<String> {
+    private fun decodeStringList(json: String?): List<String> {
         if (json.isNullOrBlank()) return emptyList()
         return runCatching {
             val arr = JSONArray(json)
@@ -238,9 +388,9 @@ class SettingsStore(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    private fun encodeNames(names: List<String>): String {
+    private fun encodeStringList(values: List<String>): String {
         val arr = JSONArray()
-        names.forEach { arr.put(it) }
+        values.forEach { arr.put(it) }
         return arr.toString()
     }
 }

@@ -226,4 +226,17 @@ object AppIcons {
             }
         }
     }
+
+    val Cloud: ImageVector by lazy {
+        strokeIcon("Cloud") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6.5f, 18f)
+                lineTo(17.5f, 18f)
+                arcToRelative(3.5f, 3.5f, 0f, false, false, 0.5f, -6.95f)
+                arcToRelative(5.5f, 5.5f, 0f, false, false, -10.6f, -1.05f)
+                arcToRelative(4f, 4f, 0f, false, false, -0.9f, 8f)
+                close()
+            }
+        }
+    }
 }

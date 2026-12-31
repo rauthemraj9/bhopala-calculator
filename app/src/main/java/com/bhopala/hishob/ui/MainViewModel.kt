@@ -18,6 +18,7 @@ import com.bhopala.hishob.data.AppSettings
 import com.bhopala.hishob.data.BhadaMode
 import com.bhopala.hishob.data.ButtonSizePref
 import com.bhopala.hishob.data.CalcVersion
+import com.bhopala.hishob.data.CloudUser
 import com.bhopala.hishob.data.CropBatch
 import com.bhopala.hishob.data.DalaliMode
 import com.bhopala.hishob.data.ExpenseCategory
@@ -26,10 +27,13 @@ import com.bhopala.hishob.data.Grade
 import com.bhopala.hishob.data.InputMode
 import com.bhopala.hishob.data.LedgerEntry
 import com.bhopala.hishob.data.LilavSlipRecord
+import com.bhopala.hishob.data.SyncState
 import com.bhopala.hishob.data.ThemeAccent
 import com.bhopala.hishob.ui.lilav.MatrixFarmerRow
 import com.bhopala.hishob.ui.lilav.SimpleFarmerRow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +54,90 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val ledgerDao = app.database.ledgerDao()
     private val historyDao = app.database.lilavHistoryDao()
     private val settingsStore = app.settingsStore
+    private val cloudSync = app.cloudSyncManager
+
+    val cloudConfigured: StateFlow<Boolean> = cloudSync.isConfigured
+    val cloudUser: StateFlow<CloudUser?> = cloudSync.currentUser
+    val syncState: StateFlow<SyncState> = cloudSync.syncState
+
+    private var autoSyncJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val s = settingsStore.getSnapshot()
+            cloudSync.refreshConfigurationAndStatus(s.lastSyncedAt, s.pendingSync)
+            // Start watching connectivity so offline changes sync automatically once online
+            cloudSync.startNetworkMonitor {
+                scheduleAutoSync(delayMs = 800L)
+            }
+            // If already signed in and online on launch, sync once in background
+            if (cloudSync.currentUser.value != null && cloudSync.isOnline()) {
+                cloudSync.syncNow()
+            }
+        }
+    }
+
+    override fun onCleared() {
+        cloudSync.stopNetworkMonitor()
+        super.onCleared()
+    }
+
+    fun getGoogleSignInIntent(): Intent? = cloudSync.getGoogleSignInIntent()
+
+    fun completeGoogleSignIn(data: Intent?, onResult: (String) -> Unit) {
+        viewModelScope.launch {
+            val result = cloudSync.completeGoogleSignIn(data)
+            result.onSuccess { user ->
+                onResult("साइन इन झाले: ${user.displayName}")
+                if (cloudSync.isOnline()) {
+                    cloudSync.syncNow()
+                }
+            }.onFailure { err ->
+                onResult(err.message ?: "साइन इन करता आले नाही")
+            }
+        }
+    }
+
+    fun signOutGoogle(onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            autoSyncJob?.cancel()
+            cloudSync.signOut()
+            onDone()
+        }
+    }
+
+    fun syncNowManual(onResult: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            if (!cloudSync.isConfigured.value) {
+                onResult("Firebase सेटअप बाकी आहे — सध्या डेटा फोनवर सुरक्षित आहे")
+                return@launch
+            }
+            if (cloudSync.currentUser.value == null) {
+                onResult("आधी Google ने साइन इन करा")
+                return@launch
+            }
+            if (!cloudSync.isOnline()) {
+                onResult("ऑफलाइन आहात — इंटरनेट आल्यावर आपोआप सिंक होईल")
+                return@launch
+            }
+            val ok = cloudSync.syncNow()
+            onResult(if (ok) "डेटा यशस्वीरित्या सिंक झाला" else "सिंक करताना अडचण आली")
+        }
+    }
+
+    private fun scheduleAutoSync(delayMs: Long = 2500L) {
+        if (cloudSync.currentUser.value == null || !cloudSync.isConfigured.value) return
+        autoSyncJob?.cancel()
+        autoSyncJob = viewModelScope.launch {
+            delay(delayMs)
+            val s = settingsStore.getSnapshot()
+            if (cloudSync.isOnline()) {
+                cloudSync.syncNow()
+            } else {
+                cloudSync.refreshConfigurationAndStatus(s.lastSyncedAt, true)
+            }
+        }
+    }
 
     val settings: StateFlow<AppSettings> = settingsStore.settingsFlow.stateIn(
         viewModelScope,
@@ -154,6 +242,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             settingsStore.setDeductions(hamali, bhada, dalaliMode, dalaliValue, bhadaMode)
+            scheduleAutoSync()
         }
     }
 
@@ -162,39 +251,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setAppMode(mode: AppMode) {
-        viewModelScope.launch { settingsStore.setAppMode(mode) }
+        viewModelScope.launch { settingsStore.setAppMode(mode); scheduleAutoSync() }
     }
 
     fun setFontScale(scale: FontScalePref) {
-        viewModelScope.launch { settingsStore.setFontScale(scale) }
+        viewModelScope.launch { settingsStore.setFontScale(scale); scheduleAutoSync() }
     }
 
     fun setButtonSize(size: ButtonSizePref) {
-        viewModelScope.launch { settingsStore.setButtonSize(size) }
+        viewModelScope.launch { settingsStore.setButtonSize(size); scheduleAutoSync() }
     }
 
     fun setThemeAccent(accent: ThemeAccent) {
-        viewModelScope.launch { settingsStore.setThemeAccent(accent) }
+        viewModelScope.launch { settingsStore.setThemeAccent(accent); scheduleAutoSync() }
     }
 
     fun setShowMathDetail(show: Boolean) {
-        viewModelScope.launch { settingsStore.setShowMathDetail(show) }
+        viewModelScope.launch { settingsStore.setShowMathDetail(show); scheduleAutoSync() }
     }
 
     fun setShowGuideHints(show: Boolean) {
-        viewModelScope.launch { settingsStore.setShowGuideHints(show) }
+        viewModelScope.launch { settingsStore.setShowGuideHints(show); scheduleAutoSync() }
     }
 
     fun resetVisualSettings() {
-        viewModelScope.launch { settingsStore.resetVisualSettings() }
+        viewModelScope.launch { settingsStore.resetVisualSettings(); scheduleAutoSync() }
     }
 
     fun saveFarmerName(name: String) {
-        viewModelScope.launch { settingsStore.addSavedFarmerName(name) }
+        viewModelScope.launch { settingsStore.addSavedFarmerName(name); scheduleAutoSync() }
     }
 
     fun removeFarmerName(name: String) {
-        viewModelScope.launch { settingsStore.removeSavedFarmerName(name) }
+        viewModelScope.launch { settingsStore.removeSavedFarmerName(name); scheduleAutoSync() }
     }
 
     fun ensureSyncCode() {
@@ -204,19 +293,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveEntry(entry: LedgerEntry) {
         viewModelScope.launch {
             ledgerDao.insert(entry.copy(updatedAt = System.currentTimeMillis()))
+            settingsStore.markPendingSync()
+            scheduleAutoSync()
         }
     }
 
     fun deleteEntry(entry: LedgerEntry) {
-        viewModelScope.launch { ledgerDao.delete(entry) }
+        viewModelScope.launch {
+            ledgerDao.delete(entry)
+            settingsStore.addDeletedEntryId(entry.id)
+            scheduleAutoSync()
+        }
     }
 
     fun saveLilavSlip(record: LilavSlipRecord) {
-        viewModelScope.launch { historyDao.insert(record) }
+        viewModelScope.launch {
+            historyDao.insert(record)
+            settingsStore.markPendingSync()
+            scheduleAutoSync()
+        }
     }
 
     fun deleteLilavSlip(record: LilavSlipRecord) {
-        viewModelScope.launch { historyDao.delete(record) }
+        viewModelScope.launch {
+            historyDao.delete(record)
+            settingsStore.addDeletedSlipId(record.id)
+            scheduleAutoSync()
+        }
     }
 
     fun addIncomeFromLilav(
@@ -253,11 +356,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveBatch(batch: CropBatch) {
-        viewModelScope.launch { batchDao.insert(batch) }
+        viewModelScope.launch {
+            batchDao.insert(batch)
+            settingsStore.addDirtyBatchId(batch.id)
+            scheduleAutoSync()
+        }
     }
 
     fun deleteBatch(batch: CropBatch) {
-        viewModelScope.launch { batchDao.delete(batch) }
+        viewModelScope.launch {
+            batchDao.delete(batch)
+            settingsStore.addDeletedBatchId(batch.id)
+            scheduleAutoSync()
+        }
     }
 
     fun shareText(context: Context, text: String, subject: String = "भोपळा लिलाव हिशोब") {

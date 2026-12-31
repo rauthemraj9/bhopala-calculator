@@ -5,6 +5,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Apply Google Services plugin only when app/google-services.json is present
+// so guest/offline builds still compile cleanly before Firebase is configured.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val releaseKeystorePath = System.getenv("RELEASE_KEYSTORE_PATH")
 val releaseKeystorePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
 val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
@@ -22,8 +28,8 @@ android {
         applicationId = "com.bhopala.hishob"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
 
         // Strip unused locales to shrink APK size (Indian Marathi/English only)
         resourceConfigurations += listOf("mr", "en")
@@ -74,7 +80,7 @@ android {
         buildConfig = false
         aidl = false
         renderScript = false
-        resValues = false
+        resValues = true
         shaders = false
     }
 
@@ -108,11 +114,18 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // DataStore (settings, deductions, saved farmer names)
+    // DataStore (settings, deductions, saved farmer names, sync metadata)
     implementation(libs.androidx.datastore.preferences)
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
+
+    // Optional Firebase Auth + Firestore cloud sync (guest mode works offline without signing in)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.play.services.auth)
 
     // Unit tests (zero impact on APK size)
     testImplementation(libs.junit)

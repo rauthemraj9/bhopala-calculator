@@ -65,6 +65,7 @@ import com.bhopala.hishob.data.ThemeAccent
 import com.bhopala.hishob.domain.LilavMath
 import com.bhopala.hishob.ui.MainViewModel
 import com.bhopala.hishob.ui.components.AppIcons
+import com.bhopala.hishob.ui.components.CloudAccountCard
 import com.bhopala.hishob.ui.theme.BgOffWhite
 import com.bhopala.hishob.ui.theme.CardBorder
 import com.bhopala.hishob.ui.theme.CardWhite
@@ -121,6 +122,9 @@ fun SettingsScreen(
                 Text("पूर्ण", fontWeight = FontWeight.Bold, color = primary)
             }
         }
+
+        // 0. Optional Google Sign-In & Offline-first Cloud Sync
+        CloudAccountCard(vm = vm)
 
         // 1. App Mode
         SectionCard(title = "अ‍ॅप प्रकार", subtitle = "तुम्हाला जसे सोपे वाटेल तसे निवडा") {

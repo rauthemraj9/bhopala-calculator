@@ -1,8 +1,5 @@
 package com.bhopala.hishob.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +47,7 @@ import com.bhopala.hishob.data.ExpenseCategory
 import com.bhopala.hishob.domain.LilavMath
 import com.bhopala.hishob.ui.MainViewModel
 import com.bhopala.hishob.ui.components.AppIcons
+import com.bhopala.hishob.ui.components.CloudAccountCard
 import com.bhopala.hishob.ui.theme.CardBorder
 import com.bhopala.hishob.ui.theme.CardWhite
 import com.bhopala.hishob.ui.theme.ClayRed
@@ -68,7 +65,6 @@ fun ReportsScreen(
     val primarySoft = MaterialTheme.colorScheme.primaryContainer
     val batches by vm.batches.collectAsState()
     val allEntries by vm.entries.collectAsState()
-    val settings by vm.settings.collectAsState()
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -79,8 +75,6 @@ fun ReportsScreen(
             }
         }
     }
-
-    LaunchedEffect(Unit) { vm.ensureSyncCode() }
 
     var selectedBatchId by remember { mutableStateOf("all") }
     val filtered = if (selectedBatchId == "all") allEntries else allEntries.filter { it.batchId == selectedBatchId }
@@ -233,33 +227,8 @@ fun ReportsScreen(
             }
         }
 
-        // Optional Cloud Sync Code
-        Card(
-            colors = CardDefaults.cardColors(containerColor = CardWhite),
-            border = BorderStroke(1.dp, CardBorder),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("क्लाउड सिंक कोड (भविष्यासाठी आरक्षित)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "सध्या सर्व डेटा तुमच्या फोनवर सुरक्षित ऑफलाइन आहे. ऑनलाइन सिंक अजून चालू केलेले नाही — आठवड्यातून एकदा JSON बॅकअप WhatsApp वर पाठवून ठेवा.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextMuted
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = settings.farmSyncCode.ifBlank { "तयार होत आहे..." },
-                        style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp),
-                        color = primary
-                    )
-                    OutlinedButton(onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("sync_code", settings.farmSyncCode))
-                        Toast.makeText(context, "कोड कॉपी झाला", Toast.LENGTH_SHORT).show()
-                    }) { Text("कॉपी", color = primary) }
-                }
-            }
-        }
+        // Google Sign-In & Offline-First Firestore Sync Card
+        CloudAccountCard(vm = vm)
     }
 }
 

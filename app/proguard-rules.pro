@@ -1,6 +1,7 @@
 # Room entities & DAOs
 -keep class com.bhopala.hishob.data.CropBatch { *; }
 -keep class com.bhopala.hishob.data.LedgerEntry { *; }
+-keep class com.bhopala.hishob.data.LilavSlipRecord { *; }
 
 # Keep AndroidX Room generated impls
 -keep class * extends androidx.room.RoomDatabase { *; }

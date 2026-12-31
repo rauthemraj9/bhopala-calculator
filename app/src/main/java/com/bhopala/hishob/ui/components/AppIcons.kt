@@ -9,10 +9,10 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
- * Ultra-lightweight inline vector icons (~2 KB total instead of ~30 MB material-icons-extended).
+ * Ultra-lightweight inline vector icons (~2.5 KB total instead of ~30 MB material-icons-extended).
  */
 object AppIcons {
-    private fun strokeIcon(name: String, block: androidx.compose.ui.graphics.vector.ImageVector.Builder.() -> Unit): ImageVector {
+    private fun strokeIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector {
         return ImageVector.Builder(
             name = name,
             defaultWidth = 24.dp,
@@ -20,18 +20,6 @@ object AppIcons {
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply(block).build()
-    }
-
-    private fun ImageVector.Builder.strokePath(d: String, width: Float = 2f) {
-        path(
-            fill = null,
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = width,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round
-        ) {
-            // Helper unused; each icon uses direct moveTo/lineTo below.
-        }
     }
 
     val Add: ImageVector by lazy {
@@ -56,6 +44,14 @@ object AppIcons {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round) {
                 moveTo(6f, 6f); lineTo(18f, 18f)
                 moveTo(18f, 6f); lineTo(6f, 18f)
+            }
+        }
+    }
+
+    val Check: ImageVector by lazy {
+        strokeIcon("Check") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2.4f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 6.5f)
             }
         }
     }
@@ -87,6 +83,17 @@ object AppIcons {
                 moveTo(20f, 12f)
                 arcToRelative(8f, 8f, 0f, true, true, -2.3f, -5.6f)
                 moveTo(20f, 4f); lineTo(20f, 9f); lineTo(15f, 9f)
+            }
+        }
+    }
+
+    val History: ImageVector by lazy {
+        strokeIcon("History") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 12f)
+                arcToRelative(8f, 8f, 0f, true, false, 2.3f, -5.6f)
+                moveTo(4f, 4f); lineTo(4f, 9f); lineTo(9f, 9f)
+                moveTo(12f, 8f); lineTo(12f, 12.5f); lineTo(15f, 14.5f)
             }
         }
     }
@@ -205,6 +212,16 @@ object AppIcons {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
                 moveTo(12f, 4f); lineTo(12f, 15f)
                 moveTo(7f, 10f); lineTo(12f, 15f); lineTo(17f, 10f)
+                moveTo(4f, 19f); lineTo(20f, 19f)
+            }
+        }
+    }
+
+    val Upload: ImageVector by lazy {
+        strokeIcon("Upload") {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 15f); lineTo(12f, 4f)
+                moveTo(7f, 9f); lineTo(12f, 4f); lineTo(17f, 9f)
                 moveTo(4f, 19f); lineTo(20f, 19f)
             }
         }

@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,8 +43,6 @@ import com.bhopala.hishob.ui.components.EntryBottomSheet
 import com.bhopala.hishob.ui.theme.CardBorder
 import com.bhopala.hishob.ui.theme.CardWhite
 import com.bhopala.hishob.ui.theme.ClayRed
-import com.bhopala.hishob.ui.theme.GourdGreen
-import com.bhopala.hishob.ui.theme.GourdGreenSoft
 import com.bhopala.hishob.ui.theme.TabularNumberStyle
 import com.bhopala.hishob.ui.theme.TextCharcoal
 import com.bhopala.hishob.ui.theme.TextMuted
@@ -55,10 +54,14 @@ fun TodayScreen(
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val primary = MaterialTheme.colorScheme.primary
+    val primarySoft = MaterialTheme.colorScheme.primaryContainer
     val selectedDate by vm.selectedDate.collectAsState()
     val allEntries by vm.entries.collectAsState()
     val batches by vm.batches.collectAsState()
+    val settings by vm.settings.collectAsState()
 
+    val isToday = selectedDate == MainViewModel.todayIso()
     val dayEntries = allEntries.filter { it.date == selectedDate }
     val income = dayEntries.filter { it.type == "income" }.sumOf { it.amount }
     val expense = dayEntries.filter { it.type == "expense" }.sumOf { it.amount }
@@ -93,11 +96,18 @@ fun TodayScreen(
                 IconButton(onClick = { vm.shiftSelectedDate(-1) }) {
                     Icon(AppIcons.ArrowBack, contentDescription = "मागील दिवस")
                 }
-                Text(
-                    text = if (selectedDate == MainViewModel.todayIso()) "आज ($selectedDate)" else selectedDate,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (isToday) "आज ($selectedDate)" else selectedDate,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (!isToday) {
+                        TextButton(onClick = { vm.setSelectedDate(MainViewModel.todayIso()) }) {
+                            Text("आजवर या", color = primary, fontSize = 11.sp)
+                        }
+                    }
+                }
                 IconButton(onClick = { vm.shiftSelectedDate(1) }) {
                     Icon(AppIcons.ArrowForward, contentDescription = "पुढील दिवस")
                 }
@@ -109,21 +119,21 @@ fun TodayScreen(
 
         // Daily Hero Summary
         Card(
-            colors = CardDefaults.cardColors(containerColor = GourdGreenSoft),
-            border = BorderStroke(1.dp, GourdGreen.copy(alpha = 0.3f)),
+            colors = CardDefaults.cardColors(containerColor = primarySoft),
+            border = BorderStroke(1.dp, primary.copy(alpha = 0.3f)),
             shape = RoundedCornerShape(14.dp)
         ) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("निव्वळ नफा / तोटा", style = MaterialTheme.typography.labelMedium, color = GourdGreen)
+                Text("निव्वळ नफा / तोटा", style = MaterialTheme.typography.labelMedium, color = primary)
                 Text(
                     text = LilavMath.formatRs(net),
                     style = TabularNumberStyle.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
-                    color = if (net >= 0) GourdGreen else ClayRed
+                    color = if (net >= 0) primary else ClayRed
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
                         Text("एकूण विक्री", style = MaterialTheme.typography.labelMedium, color = TextMuted)
-                        Text(LilavMath.formatRs(income), style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold), color = GourdGreen)
+                        Text(LilavMath.formatRs(income), style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold), color = primary)
                     }
                     Column {
                         Text("एकूण खर्च", style = MaterialTheme.typography.labelMedium, color = TextMuted)
@@ -149,12 +159,12 @@ fun TodayScreen(
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(activeBatch.name, fontWeight = FontWeight.SemiBold)
-                        Text("दिवस $dayNum / ${activeBatch.durationDays}", color = GourdGreen, style = MaterialTheme.typography.labelMedium)
+                        Text("दिवस $dayNum / ${activeBatch.durationDays}", color = primary, style = MaterialTheme.typography.labelMedium)
                     }
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier.fillMaxWidth(),
-                        color = GourdGreen
+                        color = primary
                     )
                 }
             }
@@ -164,7 +174,7 @@ fun TodayScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { editingEntry = null; sheetDefaultType = "income"; showSheet = true },
-                colors = ButtonDefaults.buttonColors(containerColor = GourdGreen),
+                colors = ButtonDefaults.buttonColors(containerColor = primary),
                 modifier = Modifier
                     .weight(1f)
                     .height(52.dp)
@@ -192,15 +202,15 @@ fun TodayScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(AppIcons.Calculator, contentDescription = null, tint = GourdGreen)
+                Icon(AppIcons.Calculator, contentDescription = null, tint = primary)
                 Column(Modifier.weight(1f)) {
                     Text("लिलाव कॅल्क्युलेटर उघडा", fontWeight = FontWeight.SemiBold)
-                    Text("क्रेट वाटप आणि पिकअप भाडे पटकन काढा", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+                    Text("क्रेट वाटप आणि हमाली/दलाली/भाडे पटकन काढा", style = MaterialTheme.typography.labelMedium, color = TextMuted)
                 }
             }
         }
 
-        Text("आजच्या नोंदी (${dayEntries.size})", style = MaterialTheme.typography.titleMedium)
+        Text("या दिवसाच्या नोंदी (${dayEntries.size})", style = MaterialTheme.typography.titleMedium)
         if (dayEntries.isEmpty()) {
             Text("या तारखेला अजून कोणतीही नोंद नाही.", color = TextMuted)
         } else {
@@ -223,11 +233,19 @@ fun TodayScreen(
                             }
                             Text(title, fontWeight = FontWeight.SemiBold)
                             entry.note?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = TextMuted) }
+                            val cutParts = buildList {
+                                entry.hamaliAmount?.takeIf { it > 0 }?.let { add("हमाली ${LilavMath.formatRs(it)}") }
+                                entry.dalaliAmount?.takeIf { it > 0 }?.let { add("दलाली ${LilavMath.formatRs(it)}") }
+                                entry.bhadaAmount?.takeIf { it > 0 }?.let { add("भाडे ${LilavMath.formatRs(it)}") }
+                            }
+                            if (cutParts.isNotEmpty()) {
+                                Text(cutParts.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = ClayRed)
+                            }
                         }
                         Text(
-                            text = (if (isIncome) "+" else "-") + LilavMath.formatRs(entry.amount),
+                            text = (if (isIncome && entry.amount >= 0) "+" else if (!isIncome) "-" else "") + LilavMath.formatRs(entry.amount),
                             style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
-                            color = if (isIncome) GourdGreen else ClayRed
+                            color = if (isIncome && entry.amount >= 0) primary else ClayRed
                         )
                         Icon(AppIcons.Edit, contentDescription = "दुरुस्त करा", tint = TextMuted, modifier = Modifier.padding(start = 8.dp))
                     }
@@ -243,6 +261,7 @@ fun TodayScreen(
             defaultType = sheetDefaultType,
             defaultDate = selectedDate,
             batches = batches,
+            settings = settings,
             onDismiss = { showSheet = false },
             onSave = { vm.saveEntry(it) },
             onDelete = { vm.deleteEntry(it) }

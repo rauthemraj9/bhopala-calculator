@@ -10,6 +10,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -57,14 +59,60 @@ interface LedgerDao {
     suspend fun clearAll()
 }
 
+@Dao
+interface LilavHistoryDao {
+    @Query("SELECT * FROM lilav_history ORDER BY createdAt DESC LIMIT 100")
+    fun observeAll(): Flow<List<LilavSlipRecord>>
+
+    @Query("SELECT * FROM lilav_history ORDER BY createdAt DESC")
+    suspend fun getAll(): List<LilavSlipRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(record: LilavSlipRecord)
+
+    @Delete
+    suspend fun delete(record: LilavSlipRecord)
+
+    @Query("DELETE FROM lilav_history")
+    suspend fun clearAll()
+}
+
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE ledger_entries ADD COLUMN hamaliAmount REAL")
+        db.execSQL("ALTER TABLE ledger_entries ADD COLUMN dalaliAmount REAL")
+        db.execSQL("ALTER TABLE ledger_entries ADD COLUMN bhadaAmount REAL")
+        db.execSQL("ALTER TABLE ledger_entries ADD COLUMN grossAmount REAL")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `lilav_history` (
+                `id` TEXT NOT NULL,
+                `date` TEXT NOT NULL,
+                `calcVersion` TEXT NOT NULL,
+                `totalCrates` INTEGER NOT NULL,
+                `grossTotal` REAL NOT NULL,
+                `hamaliTotal` REAL NOT NULL,
+                `dalaliTotal` REAL NOT NULL,
+                `bhadaTotal` REAL NOT NULL,
+                `netTotal` REAL NOT NULL,
+                `summaryText` TEXT NOT NULL,
+                `createdAt` INTEGER NOT NULL,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+
 @Database(
-    entities = [CropBatch::class, LedgerEntry::class],
-    version = 1,
+    entities = [CropBatch::class, LedgerEntry::class, LilavSlipRecord::class],
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cropBatchDao(): CropBatchDao
     abstract fun ledgerDao(): LedgerDao
+    abstract fun lilavHistoryDao(): LilavHistoryDao
 
     companion object {
         @Volatile
@@ -76,7 +124,9 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "bhopala_hishob.db"
-                ).build()
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
                 INSTANCE = instance
                 instance
             }

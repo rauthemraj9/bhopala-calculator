@@ -5,13 +5,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -41,7 +43,6 @@ import com.bhopala.hishob.ui.components.EntryBottomSheet
 import com.bhopala.hishob.ui.theme.CardBorder
 import com.bhopala.hishob.ui.theme.CardWhite
 import com.bhopala.hishob.ui.theme.ClayRed
-import com.bhopala.hishob.ui.theme.GourdGreen
 import com.bhopala.hishob.ui.theme.TabularNumberStyle
 import com.bhopala.hishob.ui.theme.TextMuted
 
@@ -52,75 +53,93 @@ fun LedgerScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val primary = MaterialTheme.colorScheme.primary
     val allEntries by vm.entries.collectAsState()
     val batches by vm.batches.collectAsState()
+    val settings by vm.settings.collectAsState()
 
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("all") } // all, income, expense, or category code
     var editingEntry by remember { mutableStateOf<LedgerEntry?>(null) }
 
-    val filtered = allEntries.filter { e ->
-        val matchesFilter = when (filter) {
-            "all" -> true
-            "income" -> e.type == "income"
-            "expense" -> e.type == "expense"
-            else -> e.category == filter
+    val filtered = remember(allEntries, filter, query) {
+        allEntries.filter { e ->
+            val matchesFilter = when (filter) {
+                "all" -> true
+                "income" -> e.type == "income"
+                "expense" -> e.type == "expense"
+                else -> e.category == filter
+            }
+            val q = query.trim()
+            val matchesQuery = q.isEmpty() ||
+                (e.note?.contains(q, ignoreCase = true) == true) ||
+                (e.counterparty?.contains(q, ignoreCase = true) == true) ||
+                e.date.contains(q)
+            matchesFilter && matchesQuery
         }
-        val q = query.trim()
-        val matchesQuery = q.isEmpty() ||
-            (e.note?.contains(q, ignoreCase = true) == true) ||
-            (e.counterparty?.contains(q, ignoreCase = true) == true) ||
-            e.date.contains(q)
-        matchesFilter && matchesQuery
     }
 
-    val grouped = filtered.groupBy { it.date }
+    val grouped = remember(filtered) { filtered.groupBy { it.date } }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("संपूर्ण हिशोब", style = MaterialTheme.typography.headlineSmall, color = GourdGreen)
-            Row {
-                IconButton(onClick = { vm.exportCsvAndShare(context) }) {
-                    Icon(AppIcons.Download, contentDescription = "CSV एक्सपोर्ट", tint = GourdGreen)
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(AppIcons.Settings, contentDescription = "सेटिंग्ज")
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("संपूर्ण हिशोब", style = MaterialTheme.typography.headlineSmall, color = primary)
+                Row {
+                    IconButton(onClick = { vm.exportCsvAndShare(context, filtered) }) {
+                        Icon(AppIcons.Download, contentDescription = "CSV एक्सपोर्ट", tint = primary)
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(AppIcons.Settings, contentDescription = "सेटिंग्ज")
+                    }
                 }
             }
         }
 
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("शोधा (तारीख, टीप, नाव)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("शोधा (तारीख, टीप, नाव)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            FilterChip(selected = filter == "all", onClick = { filter = "all" }, label = { Text("सर्व") })
-            FilterChip(selected = filter == "income", onClick = { filter = "income" }, label = { Text("उत्पन्न") })
-            FilterChip(selected = filter == "expense", onClick = { filter = "expense" }, label = { Text("खर्च") })
-            ExpenseCategory.entries.forEach { cat ->
-                FilterChip(selected = filter == cat.code, onClick = { filter = cat.code }, label = { Text(cat.labelMr) })
+        item {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(selected = filter == "all", onClick = { filter = "all" }, label = { Text("सर्व") })
+                FilterChip(selected = filter == "income", onClick = { filter = "income" }, label = { Text("उत्पन्न") })
+                FilterChip(selected = filter == "expense", onClick = { filter = "expense" }, label = { Text("खर्च") })
+                ExpenseCategory.entries.forEach { cat ->
+                    FilterChip(selected = filter == cat.code, onClick = { filter = cat.code }, label = { Text(cat.labelMr) })
+                }
             }
         }
 
         if (grouped.isEmpty()) {
-            Text("कोणत्याही नोंदी सापडल्या नाहीत.", color = TextMuted)
+            item {
+                Text("कोणत्याही नोंदी सापडल्या नाहीत.", color = TextMuted)
+            }
         } else {
             grouped.forEach { (date, list) ->
-                Text(date, style = MaterialTheme.typography.labelMedium, color = TextMuted, fontWeight = FontWeight.Bold)
-                list.forEach { entry ->
+                item(key = "hdr_$date") {
+                    Text(
+                        date,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextMuted,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                items(list, key = { it.id }) { entry ->
                     val isIncome = entry.type == "income"
                     Card(
                         colors = CardDefaults.cardColors(containerColor = CardWhite),
@@ -143,11 +162,19 @@ fun LedgerScreen(
                                 }
                                 Text(title, fontWeight = FontWeight.SemiBold)
                                 entry.note?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = TextMuted) }
+                                val cutParts = buildList {
+                                    entry.hamaliAmount?.takeIf { it > 0 }?.let { add("हमाली ${LilavMath.formatRs(it)}") }
+                                    entry.dalaliAmount?.takeIf { it > 0 }?.let { add("दलाली ${LilavMath.formatRs(it)}") }
+                                    entry.bhadaAmount?.takeIf { it > 0 }?.let { add("भाडे ${LilavMath.formatRs(it)}") }
+                                }
+                                if (cutParts.isNotEmpty()) {
+                                    Text(cutParts.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = ClayRed)
+                                }
                             }
                             Text(
-                                text = (if (isIncome) "+" else "-") + LilavMath.formatRs(entry.amount),
+                                text = (if (isIncome && entry.amount >= 0) "+" else if (!isIncome) "-" else "") + LilavMath.formatRs(entry.amount),
                                 style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp),
-                                color = if (isIncome) GourdGreen else ClayRed
+                                color = if (isIncome && entry.amount >= 0) primary else ClayRed
                             )
                             Icon(AppIcons.Edit, contentDescription = "दुरुस्त करा", tint = TextMuted, modifier = Modifier.padding(start = 6.dp))
                         }
@@ -163,6 +190,7 @@ fun LedgerScreen(
             defaultType = entry.type,
             defaultDate = entry.date,
             batches = batches,
+            settings = settings,
             onDismiss = { editingEntry = null },
             onSave = { vm.saveEntry(it) },
             onDelete = { vm.deleteEntry(it) }

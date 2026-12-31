@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.bhopala.hishob.ui.screens
 
 import android.widget.Toast
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,9 +35,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,7 +57,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.bhopala.hishob.data.AppMode
+import com.bhopala.hishob.data.BhadaMode
 import com.bhopala.hishob.data.ButtonSizePref
+import com.bhopala.hishob.data.DalaliMode
 import com.bhopala.hishob.data.FontScalePref
 import com.bhopala.hishob.data.ThemeAccent
 import com.bhopala.hishob.domain.LilavMath
@@ -60,7 +69,6 @@ import com.bhopala.hishob.ui.theme.BgOffWhite
 import com.bhopala.hishob.ui.theme.CardBorder
 import com.bhopala.hishob.ui.theme.CardWhite
 import com.bhopala.hishob.ui.theme.ClayRed
-import com.bhopala.hishob.ui.theme.GourdGreen
 import com.bhopala.hishob.ui.theme.TabularNumberStyle
 import com.bhopala.hishob.ui.theme.TextMuted
 
@@ -78,10 +86,16 @@ fun SettingsScreen(
     var hamaliText by remember(settings.hamaliPerCrate) {
         mutableStateOf(LilavMath.formatRsPlain(settings.hamaliPerCrate))
     }
+    var dalaliMode by remember(settings.dalaliMode) { mutableStateOf(settings.dalaliMode) }
+    var dalaliText by remember(settings.dalaliValue) {
+        mutableStateOf(LilavMath.formatRsPlain(settings.dalaliValue))
+    }
+    var bhadaMode by remember(settings.bhadaMode) { mutableStateOf(settings.bhadaMode) }
     var bhadaText by remember(settings.bhadaPerCrate) {
         mutableStateOf(LilavMath.formatRsPlain(settings.bhadaPerCrate))
     }
     var newFarmerName by remember { mutableStateOf("") }
+    var namePendingDelete by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -108,7 +122,7 @@ fun SettingsScreen(
             }
         }
 
-        // 1. App Mode (Simple vs Full — respectful wording)
+        // 1. App Mode
         SectionCard(title = "अ‍ॅप प्रकार", subtitle = "तुम्हाला जसे सोपे वाटेल तसे निवडा") {
             AppMode.entries.forEach { mode ->
                 val selected = settings.appMode == mode
@@ -213,44 +227,83 @@ fun SettingsScreen(
             )
         }
 
-        // 4. Hamali & Bhada Rates
-        SectionCard(title = "हमाली व भाडे दर (प्रति क्रेट)", subtitle = "सर्व कॅल्क्युलेटरमध्ये हे दर वापरले जातील") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = hamaliText,
-                    onValueChange = { v -> if (v.isEmpty() || v.matches(Regex("^\\d*\\.?\\d*$"))) hamaliText = v },
-                    label = { Text("हमाली (₹)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = bhadaText,
-                    onValueChange = { v -> if (v.isEmpty() || v.matches(Regex("^\\d*\\.?\\d*$"))) bhadaText = v },
-                    label = { Text("भाडे (₹)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
+        // 4. Hamali, Dalali & Bhada Rates
+        SectionCard(title = "हमाली, दलाली व भाडे दर", subtitle = "सर्व कॅल्क्युलेटरमध्ये हे दर वापरले जातील") {
+            OutlinedTextField(
+                value = hamaliText,
+                onValueChange = { v -> if (v.isEmpty() || v.matches(Regex("^\\d*\\.?\\d*$"))) hamaliText = v },
+                label = { Text("हमाली (₹ / क्रेट)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text("दलाली / अडत प्रकार (0 = बंद)", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                DalaliMode.entries.forEachIndexed { idx, dm ->
+                    SegmentedButton(
+                        selected = dalaliMode == dm,
+                        onClick = { dalaliMode = dm },
+                        shape = SegmentedButtonDefaults.itemShape(idx, DalaliMode.entries.size)
+                    ) { Text(dm.labelMr) }
+                }
             }
-            val totalCut = (hamaliText.toDoubleOrNull() ?: 0.0) + (bhadaText.toDoubleOrNull() ?: 0.0)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "एकूण कट: ${LilavMath.formatRs(totalCut)} / क्रेट",
-                    style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold),
-                    color = ClayRed
-                )
-                Button(
-                    onClick = {
-                        vm.updateDeductions(
-                            hamaliText.toDoubleOrNull() ?: settings.hamaliPerCrate,
-                            bhadaText.toDoubleOrNull() ?: settings.bhadaPerCrate
-                        )
-                        Toast.makeText(context, "हमाली व भाडे दर जतन झाले", Toast.LENGTH_SHORT).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = primary)
-                ) { Text("दर जतन करा") }
+            OutlinedTextField(
+                value = dalaliText,
+                onValueChange = { v -> if (v.isEmpty() || v.matches(Regex("^\\d*\\.?\\d*$"))) dalaliText = v },
+                label = { Text(if (dalaliMode == DalaliMode.PERCENT) "दलाली (%)" else "दलाली (₹ / क्रेट)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Text("पिकअप भाडे प्रकार", style = MaterialTheme.typography.labelMedium, color = TextMuted)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                BhadaMode.entries.forEachIndexed { idx, bm ->
+                    SegmentedButton(
+                        selected = bhadaMode == bm,
+                        onClick = { bhadaMode = bm },
+                        shape = SegmentedButtonDefaults.itemShape(idx, BhadaMode.entries.size)
+                    ) { Text(bm.labelMr) }
+                }
             }
+            OutlinedTextField(
+                value = bhadaText,
+                onValueChange = { v -> if (v.isEmpty() || v.matches(Regex("^\\d*\\.?\\d*$"))) bhadaText = v },
+                label = { Text(if (bhadaMode == BhadaMode.PER_CRATE) "पिकअप भाडे (₹ / क्रेट)" else "एकूण गाडी भाडे (₹)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            val hPreview = hamaliText.toDoubleOrNull() ?: 0.0
+            val dPreview = dalaliText.toDoubleOrNull() ?: 0.0
+            val bPreview = bhadaText.toDoubleOrNull() ?: 0.0
+            Text(
+                text = LilavMath.deductionHeaderLine(hPreview, dalaliMode, dPreview, bhadaMode, bPreview),
+                style = TabularNumberStyle.copy(fontWeight = FontWeight.Bold),
+                color = ClayRed
+            )
+
+            Button(
+                onClick = {
+                    val h = hamaliText.toDoubleOrNull()
+                    val d = dalaliText.toDoubleOrNull() ?: 0.0
+                    val b = bhadaText.toDoubleOrNull()
+                    if (h == null || b == null) {
+                        Toast.makeText(context, "कृपया हमाली व भाडे योग्य अंकात भरा", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (dalaliMode == DalaliMode.PERCENT && d >= 100.0) {
+                        Toast.makeText(context, "दलाली टक्केवारी 100 पेक्षा कमी असावी", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    vm.updateDeductions(h, b, dalaliMode, d, bhadaMode)
+                    Toast.makeText(context, "हमाली, दलाली व भाडे दर जतन झाले", Toast.LENGTH_SHORT).show()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = primary),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("दर जतन करा") }
         }
 
         // 5. Saved Farmer Names Manager
@@ -282,7 +335,7 @@ fun SettingsScreen(
                     settings.savedFarmerNames.forEach { name ->
                         FilterChip(
                             selected = false,
-                            onClick = { vm.removeFarmerName(name) },
+                            onClick = { namePendingDelete = name },
                             label = { Text(name) },
                             trailingIcon = {
                                 Icon(AppIcons.Close, contentDescription = "काढा", modifier = Modifier.size(14.dp), tint = ClayRed)
@@ -301,10 +354,28 @@ fun SettingsScreen(
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("दिसणे व रंग मूळ स्थितीत आणा", color = GourdGreen)
+            Text("दिसणे व रंग मूळ स्थितीत आणा", color = primary)
         }
 
         Spacer(Modifier.height(16.dp))
+    }
+
+    namePendingDelete?.let { name ->
+        AlertDialog(
+            onDismissRequest = { namePendingDelete = null },
+            title = { Text("नाव काढायचे का?") },
+            text = { Text("\"$name\" हे नाव जतन केलेल्या यादीतून काढले जाईल.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        vm.removeFarmerName(name)
+                        namePendingDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = ClayRed)
+                ) { Text("काढा") }
+            },
+            dismissButton = { TextButton(onClick = { namePendingDelete = null }) { Text("रद्द करा") } }
+        )
     }
 }
 

@@ -2,6 +2,7 @@ package com.bhopala.hishob
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -65,6 +66,10 @@ private fun BhopalaMainApp(vm: MainViewModel) {
     )
     var activeTab by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showSettings) {
+        showSettings = false
+    }
 
     if (showSettings) {
         SettingsScreen(vm = vm, onClose = { showSettings = false })

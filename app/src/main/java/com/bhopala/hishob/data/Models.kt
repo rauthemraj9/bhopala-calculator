@@ -44,8 +44,26 @@ enum class CalcVersion(val key: String, val labelMr: String) {
 }
 
 enum class InputMode {
-    CASH, // काउंटर रोख (हमाली वजा)
+    CASH, // काउंटर रोख (हमाली व दलाली वजा)
     RATE  // क्रेट दर (लिलाव दर)
+}
+
+enum class DalaliMode(val key: String, val labelMr: String) {
+    PERCENT("percent", "टक्केवारी (%)"),
+    PER_CRATE("per_crate", "प्रति क्रेट (₹)");
+
+    companion object {
+        fun fromKey(key: String?): DalaliMode = entries.find { it.key == key } ?: PERCENT
+    }
+}
+
+enum class BhadaMode(val key: String, val labelMr: String) {
+    PER_CRATE("per_crate", "प्रति क्रेट (₹)"),
+    FLAT_TRIP("flat_trip", "एकूण गाडी भाडे (₹)");
+
+    companion object {
+        fun fromKey(key: String?): BhadaMode = entries.find { it.key == key } ?: PER_CRATE
+    }
 }
 
 @Entity(tableName = "crop_batches")
@@ -69,7 +87,7 @@ data class LedgerEntry(
     val batchId: String = "",
     val type: String, // "income" or "expense"
     val date: String, // YYYY-MM-DD
-    val amount: Double,
+    val amount: Double, // Final net income (after deductions) or expense amount
     val category: String? = null, // ExpenseCategory.code
     val crates: Int? = null,
     val rate: Double? = null,
@@ -77,5 +95,25 @@ data class LedgerEntry(
     val counterparty: String? = null, // expenses only
     val note: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    // Deduction metadata (nullable for backwards compatibility with v1 rows)
+    val hamaliAmount: Double? = null,
+    val dalaliAmount: Double? = null,
+    val bhadaAmount: Double? = null,
+    val grossAmount: Double? = null
+)
+
+@Entity(tableName = "lilav_history")
+data class LilavSlipRecord(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val date: String,
+    val calcVersion: String,
+    val totalCrates: Int,
+    val grossTotal: Double,
+    val hamaliTotal: Double,
+    val dalaliTotal: Double,
+    val bhadaTotal: Double,
+    val netTotal: Double,
+    val summaryText: String,
+    val createdAt: Long = System.currentTimeMillis()
 )

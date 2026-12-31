@@ -39,11 +39,14 @@ enum class ThemeAccent(val key: String, val labelMr: String) {
 
 data class AppSettings(
     val hamaliPerCrate: Double = 3.0,
+    val dalaliMode: DalaliMode = DalaliMode.PERCENT,
+    val dalaliValue: Double = 0.0,
+    val bhadaMode: BhadaMode = BhadaMode.PER_CRATE,
     val bhadaPerCrate: Double = 25.0,
     val lastCalcVersion: CalcVersion = CalcVersion.SIMPLE,
     val savedFarmerNames: List<String> = emptyList(),
     val farmSyncCode: String = "",
-    // Fully customizable layout & visuals
+    // Customizable layout & visuals
     val appMode: AppMode = AppMode.FULL,
     val fontScale: FontScalePref = FontScalePref.NORMAL,
     val buttonSize: ButtonSizePref = ButtonSizePref.NORMAL,
@@ -56,6 +59,9 @@ class SettingsStore(private val context: Context) {
 
     companion object {
         private val HAMALI_KEY = doublePreferencesKey("hamali_per_crate")
+        private val DALALI_MODE_KEY = stringPreferencesKey("dalali_mode")
+        private val DALALI_VALUE_KEY = doublePreferencesKey("dalali_value")
+        private val BHADA_MODE_KEY = stringPreferencesKey("bhada_mode")
         private val BHADA_KEY = doublePreferencesKey("bhada_per_crate")
         private val LAST_CALC_VERSION = stringPreferencesKey("last_calc_version")
         private val SAVED_NAMES = stringPreferencesKey("saved_farmer_names")
@@ -72,6 +78,9 @@ class SettingsStore(private val context: Context) {
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
             hamaliPerCrate = prefs[HAMALI_KEY] ?: 3.0,
+            dalaliMode = DalaliMode.fromKey(prefs[DALALI_MODE_KEY]),
+            dalaliValue = prefs[DALALI_VALUE_KEY] ?: 0.0,
+            bhadaMode = BhadaMode.fromKey(prefs[BHADA_MODE_KEY]),
             bhadaPerCrate = prefs[BHADA_KEY] ?: 25.0,
             lastCalcVersion = CalcVersion.fromKey(prefs[LAST_CALC_VERSION]),
             savedFarmerNames = decodeNames(prefs[SAVED_NAMES]),
@@ -85,10 +94,23 @@ class SettingsStore(private val context: Context) {
         )
     }
 
-    suspend fun setDeductions(hamali: Double, bhada: Double) {
+    suspend fun setDeductions(
+        hamali: Double,
+        bhada: Double,
+        dalaliMode: DalaliMode = DalaliMode.PERCENT,
+        dalaliValue: Double = 0.0,
+        bhadaMode: BhadaMode = BhadaMode.PER_CRATE
+    ) {
+        val safeDalali = when (dalaliMode) {
+            DalaliMode.PERCENT -> dalaliValue.coerceIn(0.0, 99.0)
+            DalaliMode.PER_CRATE -> dalaliValue.coerceAtLeast(0.0)
+        }
         context.dataStore.edit { prefs ->
             prefs[HAMALI_KEY] = hamali.coerceAtLeast(0.0)
             prefs[BHADA_KEY] = bhada.coerceAtLeast(0.0)
+            prefs[DALALI_MODE_KEY] = dalaliMode.key
+            prefs[DALALI_VALUE_KEY] = safeDalali
+            prefs[BHADA_MODE_KEY] = bhadaMode.key
         }
     }
 
@@ -152,6 +174,43 @@ class SettingsStore(private val context: Context) {
                 it.equals(name.trim(), ignoreCase = true)
             }
             prefs[SAVED_NAMES] = encodeNames(current)
+        }
+    }
+
+    suspend fun restoreFromBackup(
+        hamali: Double?,
+        bhada: Double?,
+        dalaliMode: DalaliMode?,
+        dalaliValue: Double?,
+        bhadaMode: BhadaMode?,
+        savedNames: List<String>?,
+        appMode: AppMode?,
+        fontScale: FontScalePref?,
+        buttonSize: ButtonSizePref?,
+        themeAccent: ThemeAccent?,
+        showMathDetail: Boolean?,
+        showGuideHints: Boolean?
+    ) {
+        context.dataStore.edit { prefs ->
+            hamali?.let { prefs[HAMALI_KEY] = it.coerceAtLeast(0.0) }
+            bhada?.let { prefs[BHADA_KEY] = it.coerceAtLeast(0.0) }
+            dalaliMode?.let { prefs[DALALI_MODE_KEY] = it.key }
+            dalaliValue?.let { prefs[DALALI_VALUE_KEY] = it.coerceAtLeast(0.0) }
+            bhadaMode?.let { prefs[BHADA_MODE_KEY] = it.key }
+            if (!savedNames.isNullOrEmpty()) {
+                val merged = (decodeNames(prefs[SAVED_NAMES]) + savedNames)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinctBy { it.lowercase() }
+                    .takeLast(MAX_SAVED_NAMES)
+                prefs[SAVED_NAMES] = encodeNames(merged)
+            }
+            appMode?.let { prefs[APP_MODE_KEY] = it.key }
+            fontScale?.let { prefs[FONT_SCALE_KEY] = it.key }
+            buttonSize?.let { prefs[BUTTON_SIZE_KEY] = it.key }
+            themeAccent?.let { prefs[THEME_ACCENT_KEY] = it.key }
+            showMathDetail?.let { prefs[SHOW_MATH_KEY] = it }
+            showGuideHints?.let { prefs[SHOW_HINTS_KEY] = it }
         }
     }
 
